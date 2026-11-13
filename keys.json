@@ -1,0 +1,6 @@
+{
+  "global": {
+    "alt-down": "agent-tree.next",
+    "alt-up": "agent-tree.prev"
+  }
+}

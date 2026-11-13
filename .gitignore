@@ -1,0 +1,9 @@
+.DS_Store
+
+# Herdr.app writes these into every mod folder for editors; they are rewritten
+# to match the installed version.
+gpui-kit.d.ts
+jsconfig.json
+
+# agent-tree's copies of space icons, rebuilt on demand.
+mods/agent-tree/.icons/
