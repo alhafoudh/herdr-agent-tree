@@ -8,7 +8,7 @@
 // Its own next / prev commands walk every leaf, agent and tab rows alike.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, panes, spaces, machines, terminals, focused, run, theme, shared, setShared, setAgentOrder, openOverlay, exec, hc, layout, window, nextCommand, settings } from "herdr";
 
 const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
@@ -207,6 +207,8 @@ function paneTitle(p) {
 export default class AgentTree extends View {
   init(_props, cx) {
     this.width = 260;
+    this.scroll = ScrollHandle.new(); // the tree's position: the focused row is brought into view through it
+    this.focusAt = -1;
     this.folded = new Set(JSON.parse(localStorage.getItem("folded") ?? "[]"));
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
     this.git = {}; // JSON [machine, cwd] -> { linked } | null
@@ -558,7 +560,8 @@ export default class AgentTree extends View {
     cx.notify();
   }
 
-  // A done dot with a ring that grows and fades around it, like sonar. The
+  // A dot with a ring that grows and fades around it, like sonar (done in
+  // green, blocked in red). The
   // ring sits in its own absolute flex box over the dot, so flex centring
   // keeps it centred as it grows (animating left/top cannot go negative).
   sonar(color) {
@@ -574,7 +577,7 @@ export default class AgentTree extends View {
 
   status(t, s) {
     if (s === "working") return svg(ICON("spinner")).size(12).mx(1).flex_none().text_color(t.working).spin(900);
-    if (s === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
+    if (s === "blocked") return this.sonar(t.blocked);
     if (s === "idle") return svg("mods/agent-tree/coffee.svg").size(13).flex_none().text_color(t.idle ?? t.dim);
     if (s === "done") return this.sonar(t.done);
     return div().size(7).mx(3).flex_none();
@@ -831,9 +834,13 @@ export default class AgentTree extends View {
     const leaves = [];
     const wanted = [];
     const rows = [];
+    // The row showing what has focus, or the folded space or machine hiding it.
+    const isFocused = ({ a, tab }) => (a ? a.focused : where?.tab === tab.id);
+    let focusAt = -1;
     for (const m of names) {
       const mine = sp.filter((s) => (s.machine ?? null) === m);
       if (m === null && !known.length && !mine.length) continue;
+      const machineAt = rows.length;
       rows.push(this.machineRow(t, m, mine, collapsed));
       const mOpen = !this.folded.has(`m:${m ?? "local"}`);
       mine.forEach((s, si) => {
@@ -846,15 +853,18 @@ export default class AgentTree extends View {
           const cwd = paneOf.get(a.pane)?.cwd;
           if (cwd) wanted.push(JSON.stringify([m, cwd]));
         }
-        if (!mOpen) return;
+        const hasFocus = list.some(isFocused);
+        if (!mOpen) { if (hasFocus) focusAt = machineAt; return; }
         const lastSpace = si === mine.length - 1;
         const space = this.spaceRow(t, s, members, list.length, collapsed);
+        if (hasFocus) focusAt = rows.length;
         rows.push(collapsed ? space : this.branch(t, space, [lastSpace ? "end" : "tee"], MID.space, si === 0));
         if (this.folded.has(`s:${s.id}`)) return;
         list.forEach(({ a, tab, p }, ai) => {
           const row = a
             ? this.agentRow(t, a, paneOf.get(a.pane), m, now, collapsed, customOf(a))
             : this.tabRow(t, s, tab, p, collapsed, where?.tab === tab.id);
+          if (isFocused({ a, tab })) focusAt = rows.length;
           const guides = [lastSpace ? "blank" : "pipe", ai === list.length - 1 ? "end" : "tee"];
           rows.push(collapsed ? row : this.branch(t, row, guides, MID.agent, ai === 0));
         });
@@ -867,6 +877,15 @@ export default class AgentTree extends View {
     this.wanted = wanted;
     this.spaceList = sp;
     this.paneList = ps;
+    // Bring the focused row into view when focus, or its place in the tree,
+    // changes; a row already in view stays put, and scrolling away is left alone.
+    const target = where?.pane ?? where?.tab ?? null;
+    this.focusAt = focusAt;
+    if (target !== this.revealed || focusAt !== this.revealedAt) {
+      this.revealed = target;
+      this.revealedAt = focusAt;
+      if (focusAt >= 0) this.scroll.scroll_to_item(focusAt);
+    }
 
     return v_flex().id("root").size_full().min_h(0).bg(t.chrome).text_size(13)
       // A drag released off any space row cancels.
@@ -882,7 +901,10 @@ export default class AgentTree extends View {
         cx.notify();
       })
       .child(v_flex().id("tree").flex_1().min_h(0).px(collapsed ? 0 : 8).pt(6).pb(14).gap(1)
-        .overflow_y_scrollbar().mode("always").children(rows))
+        .overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+        // The window resizing, or a block above growing, can push the focused row out.
+        .on_size_change((_size, cx) => { if (this.focusAt >= 0) { this.scroll.scroll_to_item(this.focusAt); cx.notify(); } })
+        .children(rows))
       .when(collapsed, (el) => el.child(h_flex().h(28).flex_none().items_center().justify_center()
         .child(div().id("collapse").text_size(13).text_color(t.dim).hover((s) => s.text_color(t.foreground))
           .on_click(toggleSidebar).child("»"))));

@@ -35,7 +35,7 @@ Pinned agents come first in their space; otherwise rows follow tab order.
 Statuses on the right of an agent's first line:
 
 - **working**: the 12px shipped `spinner` icon in `working`, spinning every 900ms;
-- **blocked**: a "Needs you" pill, 18px tall, radius 5, `blocked` at alpha `0x26` behind 10.5px semibold `blocked` text;
+- **blocked**: the same sonar dot as done (below), in `blocked`;
 - **done**: a 7px `done` dot with a sonar ring that grows from 7 to 21px and fades out, every 1800ms;
 - **idle**: a 13px coffee cup in `idle` (or `dim`).
 
@@ -113,9 +113,10 @@ A space's tag, first match wins:
 
 - The sidebar shows this computer, its spaces with icon tags, and under each space its agents and plain tabs in tab order, joined by tree lines.
 - A space in a Rails project with `public/icon.svg` shows that icon; a space mapped in `space-icons.json` shows the mapped icon, emoji or letters; a plain folder shows the macOS folder icon.
-- An agent's row shows its branch, runtime and status; a blocked agent shows "Needs you", a finished one the pulsing dot, an idle one the coffee cup.
+- An agent's row shows its branch, runtime and status; a blocked agent shows a red sonar dot, a finished one a green sonar dot, an idle one the coffee cup.
 - A Claude Code agent running subagents lists them under its title with spinners, and checks once they finish.
 - `alt-down` / `alt-up` step through the rows and unfold a folded space they land in.
+- When focus moves to an agent or tab, the tree scrolls its row into view; a row already in view stays put. Inside a folded space or machine, that header is brought into view instead.
 - Dragging a space onto another space moves it there.
 - With `agent-tree.json` holding `notes`, `agent-tree.notes` opens a new last tab with claude in that space, or makes the space.
 - `herdr-app check ~/.config/herdr-app/mods/agent-tree` passes and `herdr-app status` shows no errors.
