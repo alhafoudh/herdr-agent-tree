@@ -3,6 +3,8 @@
 // pin and status; under it the session's title, wrapped over at most two lines.
 // Tabs without an agent (shells, other programs) sit in their place among the
 // agents as one line: the program icon and title of the pane they show.
+// Spaces with at least one pinned agent move to the top of their machine, into
+// a gold-bordered box.
 // The tree's order drives agent.next / agent.prev (setAgentOrder); spaces() is
 // already machine ordered, so space.next / space.prev walk the same way.
 // Its own next / prev commands walk every leaf, agent and tab rows alike.
@@ -14,6 +16,8 @@ import { agents, panes, spaces, machines, terminals, focused, run, theme, shared
 const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+// The border of the box that holds a machine's spaces with a pinned agent.
+const GOLD = "#d4a72c";
 // The spaces the "agent-tree.<key>" commands open a new tab in (see openIn), from
 // "open" in ~/.config/herdr-app/agent-tree.json, read again on every command:
 //   { "open": { "dotfiles": { "folder": "~/.dotfiles", "name": "dotfiles", "argv": ["claude"] } } }
@@ -770,6 +774,14 @@ export default class AgentTree extends View {
     return h_flex().items_stretch().children([...cells, row.flex_1().min_w(0)]);
   }
 
+  // The gold box around a machine's spaces that have a pinned agent. The border
+  // is an overlay drawn over the rows, so it takes no width or height of its own.
+  priorityBox(m, children) {
+    return v_flex().id(`prio-${m ?? "local"}`).relative().flex_none().my(2).mr(6).py(2).gap(1)
+      .children(children)
+      .child(div().absolute().top(0).bottom(0).left(0).right(0).rounded(8).border_1().border_color(GOLD));
+  }
+
   // One of the agent's tasks: a hairline tree line from the title, its state, its title.
   taskRow(t, rec, id, last) {
     const working = rec.state === "working";
@@ -843,32 +855,46 @@ export default class AgentTree extends View {
       const machineAt = rows.length;
       rows.push(this.machineRow(t, m, mine, collapsed));
       const mOpen = !this.folded.has(`m:${m ?? "local"}`);
-      mine.forEach((s, si) => {
-        const members = bySpace.get(s.id) ?? [];
-        const list = items.get(s.id) ?? [];
-        for (const { a, tab } of list) {
-          leaves.push({ a, s, tab, m });
-          if (!a) continue;
-          order.push(a.address);
-          const cwd = paneOf.get(a.pane)?.cwd;
-          if (cwd) wanted.push(JSON.stringify([m, cwd]));
-        }
-        const hasFocus = list.some(isFocused);
-        if (!mOpen) { if (hasFocus) focusAt = machineAt; return; }
-        const lastSpace = si === mine.length - 1;
-        const space = this.spaceRow(t, s, members, list.length, collapsed);
-        if (hasFocus) focusAt = rows.length;
-        rows.push(collapsed ? space : this.branch(t, space, [lastSpace ? "end" : "tee"], MID.space, si === 0));
-        if (this.folded.has(`s:${s.id}`)) return;
-        list.forEach(({ a, tab, p }, ai) => {
-          const row = a
-            ? this.agentRow(t, a, paneOf.get(a.pane), m, now, collapsed, customOf(a))
-            : this.tabRow(t, s, tab, p, collapsed, where?.tab === tab.id);
-          if (isFocused({ a, tab })) focusAt = rows.length;
-          const guides = [lastSpace ? "blank" : "pipe", ai === list.length - 1 ? "end" : "tee"];
-          rows.push(collapsed ? row : this.branch(t, row, guides, MID.agent, ai === 0));
+      // Spaces with a pinned agent come first, in a gold box of their own; the
+      // box is one row of the tree, so it is what gets scrolled to.
+      const prio = mine.filter((s) => (bySpace.get(s.id) ?? []).some((a) => a.pinned));
+      const rest = mine.filter((s) => !prio.includes(s));
+      for (const group of [prio, rest]) {
+        const boxed = group === prio;
+        const out = boxed ? [] : rows;
+        let boxFocus = false;
+        const mark = () => { if (boxed) boxFocus = true; else focusAt = rows.length; };
+        group.forEach((s, si) => {
+          const members = bySpace.get(s.id) ?? [];
+          const list = items.get(s.id) ?? [];
+          for (const { a, tab } of list) {
+            leaves.push({ a, s, tab, m });
+            if (!a) continue;
+            order.push(a.address);
+            const cwd = paneOf.get(a.pane)?.cwd;
+            if (cwd) wanted.push(JSON.stringify([m, cwd]));
+          }
+          const hasFocus = list.some(isFocused);
+          if (!mOpen) { if (hasFocus) focusAt = machineAt; return; }
+          const lastSpace = si === group.length - 1;
+          const space = this.spaceRow(t, s, members, list.length, collapsed);
+          if (hasFocus) mark();
+          out.push(collapsed ? space : this.branch(t, space, [lastSpace ? "end" : "tee"], MID.space, si === 0));
+          if (this.folded.has(`s:${s.id}`)) return;
+          list.forEach(({ a, tab, p }, ai) => {
+            const row = a
+              ? this.agentRow(t, a, paneOf.get(a.pane), m, now, collapsed, customOf(a))
+              : this.tabRow(t, s, tab, p, collapsed, where?.tab === tab.id);
+            if (isFocused({ a, tab })) mark();
+            const guides = [lastSpace ? "blank" : "pipe", ai === list.length - 1 ? "end" : "tee"];
+            out.push(collapsed ? row : this.branch(t, row, guides, MID.agent, ai === 0));
+          });
         });
-      });
+        if (boxed && out.length) {
+          if (boxFocus) focusAt = rows.length;
+          rows.push(this.priorityBox(m, out));
+        }
+      }
     }
     // Navigation follows the tree, folded parts included.
     setAgentOrder(order);
