@@ -692,8 +692,8 @@ export default class AgentTree extends View {
     const recs = this.records?.[a.address] ?? [];
     const shownRecs = recs.slice(-3);
     const hiddenRecs = recs.length - shownRecs.length;
-    const pin = div().id(`pin-${a.address}`).flex_none().p(2).rounded(4).text_color(t.dim).cursor_pointer()
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+    const pin = div().id(`pin-${a.address}`).flex_none().p(2).rounded(4).text_color(a.pinned ? GOLD : t.dim).cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(a.pinned ? GOLD : t.foreground))
       .tooltip(a.pinned ? "Unpin" : "Pin to the top")
       .on_click((_e, cx) => {
         cx.stop_propagation();
@@ -719,7 +719,7 @@ export default class AgentTree extends View {
         .when(Boolean(glyph), (el) => el.child(svg(ICON(glyph)).size(12).flex_none().text_color(g?.linked ? t.accent : t.dim)))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5)
           .text_color(custom ? t.dim : st === "idle" && !a.focused ? t.muted : t.foreground).child(label))
-        .when(a.pinned && !hover, (el) => el.child(svg(ICON("pin")).size(11).flex_none().text_color(t.dim)))
+        .when(a.pinned && !hover, (el) => el.child(svg(ICON("pin")).size(11).flex_none().text_color(GOLD)))
         .when(hover, (el) => el.child(pin))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(ds(11)).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, st)))
