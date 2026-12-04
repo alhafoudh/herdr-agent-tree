@@ -4,7 +4,7 @@
 // Tabs without an agent (shells, other programs) sit in their place among the
 // agents as one line: the program icon and title of the pane they show.
 // Spaces with at least one pinned agent move to the top of their machine, into
-// a gold-bordered box.
+// a coral-bordered box.
 // The tree's order drives agent.next / agent.prev (setAgentOrder); spaces() is
 // already machine ordered, so space.next / space.prev walk the same way.
 // Its own next / prev commands walk every leaf, agent and tab rows alike.
@@ -16,8 +16,9 @@ import { agents, panes, spaces, machines, terminals, focused, run, theme, shared
 const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
-// The border of the box that holds a machine's spaces with a pinned agent.
-const GOLD = "#d4a72c";
+// The brand coral of the box that holds a machine's spaces with a pinned agent,
+// and of the pin icons.
+const CORAL = "#ff7158";
 // The spaces the "agent-tree.<key>" commands open a new tab in (see openIn), from
 // "open" in ~/.config/herdr-app/agent-tree.json, read again on every command:
 //   { "open": { "dotfiles": { "folder": "~/.dotfiles", "name": "dotfiles", "argv": ["claude"] } } }
@@ -692,8 +693,8 @@ export default class AgentTree extends View {
     const recs = this.records?.[a.address] ?? [];
     const shownRecs = recs.slice(-3);
     const hiddenRecs = recs.length - shownRecs.length;
-    const pin = div().id(`pin-${a.address}`).flex_none().p(2).rounded(4).text_color(a.pinned ? GOLD : t.dim).cursor_pointer()
-      .hover((s) => s.bg(t.hover).text_color(a.pinned ? GOLD : t.foreground))
+    const pin = div().id(`pin-${a.address}`).flex_none().p(2).rounded(4).text_color(a.pinned ? CORAL : t.dim).cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip(a.pinned ? "Unpin" : "Pin to the top")
       .on_click((_e, cx) => {
         cx.stop_propagation();
@@ -719,7 +720,7 @@ export default class AgentTree extends View {
         .when(Boolean(glyph), (el) => el.child(svg(ICON(glyph)).size(12).flex_none().text_color(g?.linked ? t.accent : t.dim)))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5)
           .text_color(custom ? t.dim : st === "idle" && !a.focused ? t.muted : t.foreground).child(label))
-        .when(a.pinned && !hover, (el) => el.child(svg(ICON("pin")).size(11).flex_none().text_color(GOLD)))
+        .when(a.pinned && !hover, (el) => el.child(svg(ICON("pin")).size(11).flex_none().text_color(CORAL)))
         .when(hover, (el) => el.child(pin))
         .when(Boolean(when), (el) => el.child(div().flex_none().text_size(ds(11)).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, st)))
@@ -774,12 +775,12 @@ export default class AgentTree extends View {
     return h_flex().items_stretch().children([...cells, row.flex_1().min_w(0)]);
   }
 
-  // The gold box around a machine's spaces that have a pinned agent. The border
+  // The coral box around a machine's spaces that have a pinned agent. The border
   // is an overlay drawn over the rows, so it takes no width or height of its own.
   priorityBox(m, children) {
     return v_flex().id(`prio-${m ?? "local"}`).relative().flex_none().my(2).mr(6).py(2).gap(1)
       .children(children)
-      .child(div().absolute().top(0).bottom(0).left(0).right(0).rounded(8).border_1().border_color(GOLD));
+      .child(div().absolute().top(0).bottom(0).left(0).right(0).rounded(8).border_1().border_color(CORAL));
   }
 
   // One of the agent's tasks: a hairline tree line from the title, its state, its title.
@@ -855,7 +856,7 @@ export default class AgentTree extends View {
       const machineAt = rows.length;
       rows.push(this.machineRow(t, m, mine, collapsed));
       const mOpen = !this.folded.has(`m:${m ?? "local"}`);
-      // Spaces with a pinned agent come first, in a gold box of their own; the
+      // Spaces with a pinned agent come first, in a coral box of their own; the
       // box is one row of the tree, so it is what gets scrolled to.
       const prio = mine.filter((s) => (bySpace.get(s.id) ?? []).some((a) => a.pinned));
       const rest = mine.filter((s) => !prio.includes(s));
