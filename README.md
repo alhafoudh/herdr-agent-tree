@@ -19,7 +19,7 @@ It follows `RECIPE.md`. To do it by hand:
    { "id": "agent-tree", "type": "block", "size": { "weight": 1 }, "min": 90, "content": { "mod": "agent-tree" } }
    ```
 
-3. Merge `keys.json` into yours for `alt-down` / `alt-up` to step through the tree.
+3. Merge `keys.json` into yours for `alt-down` / `alt-up` to step through the tree, and `alt-shift-down` / `alt-shift-up` to jump only between waiting and unread agents.
 
 ## Space icons
 

@@ -49,6 +49,7 @@ A folded space shows the most urgent status of its agents (blocked > done > work
 - The tree's agent order is pushed with `setAgentOrder`, so the built-in `agent.next` / `agent.prev` walk it, folded parts included.
 - Commands (bind them in `keys.json`, see the one next to this recipe):
   - `agent-tree.next` / `agent-tree.prev` step through every row, agents and tabs alike, wrapping around and unfolding what they land in;
+  - `agent-tree.next-attention` / `agent-tree.prev-attention` do the same but stop only at agents that are blocked or done (waiting or unread), and do nothing when there is none;
   - `agent-tree.<key>` opens a new tab in a known folder, see Quick-open.
 - The sidebar width is followed live; the title wrap is worked out from it.
 
@@ -116,6 +117,7 @@ A space's tag, first match wins:
 - An agent's row shows its branch, runtime and status; a blocked agent shows a red sonar dot, a finished one a green sonar dot, an idle one the coffee cup.
 - A Claude Code agent running subagents lists them under its title with spinners, and checks once they finish.
 - `alt-down` / `alt-up` step through the rows and unfold a folded space they land in.
+- `alt-shift-down` / `alt-shift-up` jump only between blocked and done agents, skipping working and idle ones and plain tabs.
 - When focus moves to an agent or tab, the tree scrolls its row into view; a row already in view stays put. Inside a folded space or machine, that header is brought into view instead.
 - Dragging a space onto another space moves it there.
 - With `agent-tree.json` holding `notes`, `agent-tree.notes` opens a new last tab with claude in that space, or makes the space.

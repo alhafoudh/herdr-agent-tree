@@ -16,6 +16,8 @@ import { agents, panes, spaces, machines, terminals, focused, run, theme, shared
 const ICON = (name) => `mods/workspace-chrome/${name}.svg`;
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+// Leaves the *-attention commands stop at: agents waiting for input or with unread output.
+const ATTENTION = (l) => l.a?.status === "blocked" || l.a?.status === "done";
 // The brand coral of the box that holds a machine's spaces with a pinned agent,
 // and of the pin icons.
 const CORAL = "#ff7158";
@@ -254,13 +256,17 @@ export default class AgentTree extends View {
     cx.timer.every(3000, (cx) => this.refreshIconMap(cx));
     cx.timer.every(2000, (cx) => this.refreshFound(cx));
     // alt-up / alt-down in keys.json ("agent-tree.next" / "agent-tree.prev") walk every
-    // leaf of the tree, agents and tabs alike.
+    // leaf of the tree, agents and tabs alike. "agent-tree.next-attention" /
+    // "agent-tree.prev-attention" skip to the next agent that is waiting (blocked)
+    // or finished and not yet looked at (done).
     this.leaves = [];
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
         if (c === "next") this.step(1, cx);
         else if (c === "prev") this.step(-1, cx);
+        else if (c === "next-attention") this.step(1, cx, ATTENTION);
+        else if (c === "prev-attention") this.step(-1, cx, ATTENTION);
         else if (c) {
           const target = await this.openTarget(c);
           if (target) await this.openIn(target, cx);
@@ -306,15 +312,22 @@ export default class AgentTree extends View {
   }
 
   // Moves to the leaf `d` rows away from the focused one, wrapping around, and
-  // unfolds its machine and space when they are folded.
-  step(d, cx) {
+  // unfolds its machine and space when they are folded. With `want`, skips over
+  // leaves it rejects and does nothing when no leaf passes.
+  step(d, cx, want = () => true) {
     const leaves = this.leaves;
     const n = leaves.length;
     if (!n) return;
     const f = focused();
     let i = f?.pane ? leaves.findIndex((l) => l.a?.pane === f.pane) : -1;
     if (i < 0 && f) i = leaves.findIndex((l) => (l.a ? l.a.tab : l.tab.id) === f.tab);
-    const j = i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n;
+    if (i < 0) i = d > 0 ? -1 : n;
+    let j = -1;
+    for (let k = 1; k <= n; k++) {
+      const at = (((i + d * k) % n) + n) % n;
+      if (want(leaves[at])) { j = at; break; }
+    }
+    if (j < 0) return;
     const { a, s, tab, m } = leaves[j];
     const keys = [`m:${m ?? "local"}`, `s:${s.id}`].filter((k) => this.folded.has(k));
     if (keys.length) {

@@ -1,6 +1,8 @@
 {
   "global": {
     "alt-down": "agent-tree.next",
-    "alt-up": "agent-tree.prev"
+    "alt-up": "agent-tree.prev",
+    "alt-shift-down": "agent-tree.next-attention",
+    "alt-shift-up": "agent-tree.prev-attention"
   }
 }
